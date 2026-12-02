@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二十四節氣・動態資訊圖表 Motion Graphics</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-serif-tc {
+            font-family: 'Noto Serif TC', serif;
+        }
+
+        /* 輪盤平滑旋轉動畫 */
+        #wheel-rotor {
+            transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-origin: 250px 250px;
+        }
+
+        /* 節氣文字標籤反向旋轉保持水平或徑向穩定 */
+        .term-node {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .term-node:hover circle {
+            r: 9;
+            filter: brightness(1.3);
+        }
+
+        /* 生態景觀舞台過渡 */
+        #eco-sky {
+            transition: background 1.2s ease-in-out;
+        }
+
+        #eco-sun {
+            transition: transform 1.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 1.2s ease;
+        }
+
+        #eco-hills-back, #eco-hills-front, #eco-ground {
+            transition: fill 1.2s ease-in-out;
+        }
+
+        /* 溫度計與日照條動態過渡 */
+        .smooth-bar {
+            transition: width 1s cubic-bezier(0.22, 1, 0.36, 1), height 1s cubic-bezier(0.22, 1, 0.36, 1), background-color 1s ease;
+        }
+
+        /* 氣候粒子動畫 (雨、雪、花瓣、楓葉、陽光微塵) */
+        @keyframes fallDown {
+            0% { transform: translateY(-20px) translateX(0px) rotate(0deg); opacity: 0; }
+            20% { opacity: 0.9; }
+            80% { opacity: 0.9; }
+            100% { transform: translateY(260px) translateX(25px) rotate(180deg); opacity: 0; }
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(220px) scale(0.8); opacity: 0; }
+            30% { opacity: 0.9; }
+            70% { opacity: 0.9; }
+            100% { transform: translateY(20px) scale(1.2); opacity: 0; }
+        }
+
+        .particle-fall {
+            animation: fallDown 3.5s linear infinite;
+        }
+
+        .particle-float {
+            animation: floatUp 4s ease-in-out infinite;
+        }
+
+        /* 脈衝光環 */
+        @keyframes pulseRing {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.15); opacity: 0.3; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .active-pulse {
+            animation: pulseRing 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-3 sm:p-6">
+
+    <!-- 頂部導覽列 -->
+    <header class="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+            <span class="px-3 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 rounded-full text-xs sm:text-sm font-bold tracking-wider">
+                國小國語・自然跨領域 Motion Graphics
+            </span>
+            <h1 class="text-lg sm:text-2xl font-black text-slate-100 tracking-wide">
+                中國二十四節氣：天文運行與物候變化
+            </h1>
+        </div>
+
+        <!-- 四季快速篩選與自動巡禮控制 -->
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800">
+                <button onclick="jumpToSeason('spring')" class="season-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-emerald-400 hover:bg-emerald-950/60 transition">🌱 春季</button>
+                <button onclick="jumpToSeason('summer')" class="season-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-rose-400 hover:bg-rose-950/60 transition">☀️ 夏季</button>
+                <button onclick="jumpToSeason('autumn')" class="season-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-amber-400 hover:bg-amber-950/60 transition">🌾 秋季</button>
+                <button onclick="jumpToSeason('winter')" class="season-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-sky-400 hover:bg-sky-950/60 transition">❄️ 冬季</button>
+            </div>
+
+            <button id="btn-auto-tour" onclick="toggleAutoTour()" 
+                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-lg shadow-orange-500/20 transition flex items-center gap-1.5">
+                <span id="tour-icon">▶</span>
+                <span id="tour-text">自動巡禮 (24節氣)</span>
+            </button>
+
+            <!-- 新增：中文語音朗讀控制按鈕 -->
+            <button id="btn-tts" onclick="toggleTTS()" 
+                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 transition flex items-center gap-1.5 shadow-sm">
+                <span id="tts-icon">🔊</span>
+                <span id="tts-text">語音：開 (僅節氣名)</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主互動舞台：左側天文輪盤 + 右側動態生態與資訊圖表 -->
+    <main class="w-full max-w-7xl mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        
+        <!-- 左側 (5欄)：24節氣黃道天文輪盤 (Circular Timeline) -->
+        <div class="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-3xl p-4 sm:p-6 flex flex-col items-center justify-center relative shadow-2xl">
+            <div class="w-full flex items-center justify-between mb-2 px-2">
+                <span class="text-xs font-bold text-slate-400 tracking-wider">🌐 地球公轉黃道輪盤 (每 15° 一節氣)</span>
+                <span id="ecliptic-angle" class="text-xs font-mono bg-slate-800 text-amber-300 px-2.5 py-1 rounded-md border border-slate-700">黃經 315°</span>
+            </div>
+
+            <!-- SVG 動態天文輪盤 -->
+            <div class="relative w-full max-w-[420px] aspect-square flex items-center justify-center">
+                <svg id="solar-wheel-svg" viewBox="0 0 500 500" class="w-full h-full overflow-visible">
+                    <defs>
+                        <!-- 太陽中心放射光暈 -->
+                        <radialGradient id="centerSunGlow" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#fef08a"/>
+                            <stop offset="45%" stop-color="#f59e0b"/>
+                            <stop offset="80%" stop-color="#ea580c" stop-opacity="0.3"/>
+                            <stop offset="100%" stop-color="#ea580c" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+
+                    <!-- 頂部固定指針 (代表當前選中的節氣位置：12點鐘方向) -->
+                    <g transform="translate(250, 12)">
+                        <polygon points="0,18 -10,0 10,0" fill="#fbbf24"/>
+                        <line x1="0" y1="18" x2="0" y2="55" stroke="#fbbf24" stroke-width="2" stroke-dasharray="3 3"/>
+                    </g>
+
+                    <!-- 背景軌道圈 -->
+                    <circle cx="250" cy="250" r="215" fill="none" stroke="#1e293b" stroke-width="28"/>
+                    <circle cx="250" cy="250" r="165" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
+                    <circle cx="250" cy="250" r="110" fill="none" stroke="#1e293b" stroke-width="1.5"/>
+
+                    <!-- 四季色弧 (春綠、夏紅、秋金、冬藍) -->
+                    <!-- 旋轉群組：包含24個節氣節點與地球公轉位置 -->
+                    <g id="wheel-rotor">
+                        <!-- 由 JS 動態生成 24 節氣刻度、文字與地球位置 -->
+                    </g>
+
+                    <!-- 中心太陽與當前節氣大字 -->
+                    <circle cx="250" cy="250" r="78" fill="url(#centerSunGlow)" class="active-pulse"/>
+                    <circle cx="250" cy="250" r="46" fill="#0f172a" stroke="#f59e0b" stroke-width="2.5"/>
+                    <text id="wheel-center-name" x="250" y="246" text-anchor="middle" fill="#fef08a" class="font-serif-tc text-2xl font-black tracking-widest">立春</text>
+                    <text id="wheel-center-date" x="250" y="268" text-anchor="middle" fill="#94a3b8" class="text-[11px] font-medium">2月3-5日</text>
+                </svg>
+            </div>
+
+            <!-- 上一個 / 下一個節氣微調按鈕 -->
+            <div class="flex items-center gap-3 mt-2 w-full justify-center">
+                <button onclick="prevTerm()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold border border-slate-700 transition">
+                    ◀ 上一節氣
+                </button>
+                <span class="text-xs text-slate-400">點擊輪盤文字可直接跳轉</span>
+                <button onclick="nextTerm()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold border border-slate-700 transition">
+                    下一節氣 ▶
+                </button>
+            </div>
+        </div>
+
+        <!-- 右側 (7欄)：動態物候景觀舞台 + 數據圖表 + 文化農諺解說 -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+            
+            <!-- 1. 動態自然生態景觀視窗 (Morphing Landscape) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl relative">
+                <!-- 頂部狀態標籤 -->
+                <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div class="flex items-center gap-2 bg-slate-950/70 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-white/10">
+                        <span id="badge-season" class="px-2 py-0.5 rounded-md text-xs font-black bg-emerald-500/20 text-emerald-300">春季・萬物復蘇</span>
+                        <h2 id="detail-title" class="font-serif-tc text-xl sm:text-2xl font-black text-white tracking-wider">立春</h2>
+                        <span id="detail-pinyin" class="text-xs text-amber-300 font-medium">lì chūn</span>
+                    </div>
+
+                    <div class="bg-slate-950/70 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-white/10 text-xs text-slate-200 font-medium">
+                        📅 國曆：<span id="detail-date" class="text-amber-300 font-bold">2月3日～5日</span>
+                    </div>
+                </div>
+
+                <!-- 動態 SVG 自然景觀畫布 -->
+                <div id="eco-sky" class="w-full h-56 sm:h-64 relative overflow-hidden" style="background: linear-gradient(180deg, #0ea5e9 0%, #bae6fd 100%);">
+                    <svg viewBox="0 0 800 280" class="w-full h-full" preserveAspectRatio="none">
+                        <!-- 太陽高度角軌跡虛線 -->
+                        <path d="M 120 230 Q 400 20 680 230" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="2" stroke-dasharray="6 6"/>
+                        
+                        <!-- 動態太陽 (會根據節氣改變高度與光暈) -->
+                        <g id="eco-sun" transform="translate(400, 140)">
+                            <circle cx="0" cy="0" r="42" fill="#fef08a" opacity="0.35"/>
+                            <circle cx="0" cy="0" r="24" fill="#fde047"/>
+                        </g>
+
+                        <!-- 遠山 -->
+                        <path id="eco-hills-back" d="M -20 280 L -20 175 Q 150 110 340 165 T 820 150 L 820 280 Z" fill="#34d399" opacity="0.65"/>
+                        
+                        <!-- 近山丘陵 -->
+                        <path id="eco-hills-front" d="M -20 280 L -20 200 Q 240 150 480 205 T 820 185 L 820 280 Z" fill="#10b981"/>
+
+                        <!-- 農田/大地前景 -->
+                        <path id="eco-ground" d="M -20 280 L -20 235 Q 400 215 820 240 L 820 280 Z" fill="#059669"/>
+                        
+                        <!-- 動態天氣粒子容器 (雨滴、雪花、花瓣、楓葉) -->
+                        <g id="weather-particles"></g>
+                    </svg>
+
+                    <!-- 左下角：太陽高度與氣候特徵即時提示 -->
+                    <div class="absolute bottom-3 left-3 bg-slate-950/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 text-xs text-slate-200 flex items-center gap-2">
+                        <span id="weather-icon" class="text-base">🌱</span>
+                        <span id="weather-summary">東風解凍，氣溫回升，大地開始甦醒。</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 動態資訊圖表儀表板 (日照時長、氣溫變化、分類屬性) -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <!-- 日照時長圖表 -->
+                <div class="bg-slate-900/90 border border-slate-800 p-4 rounded-2xl flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                        <span>☀️ 白晝日照比例</span>
+                        <span id="stat-daylight-text" class="font-bold text-amber-300">11.2 小時</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden p-0.5">
+                        <div id="bar-daylight" class="smooth-bar h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full" style="width: 46%;"></div>
+                    </div>
+                    <p id="stat-daylight-note" class="text-[11px] text-slate-400 mt-2">白天漸長，黑夜漸短</p>
+                </div>
+
+                <!-- 氣溫變化指示器 -->
+                <div class="bg-slate-900/90 border border-slate-800 p-4 rounded-2xl flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                        <span>🌡️ 典型氣溫趨勢</span>
+                        <span id="stat-temp-text" class="font-bold text-emerald-300">微寒轉暖 (15°C)</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden p-0.5">
+                        <div id="bar-temp" class="smooth-bar h-full bg-emerald-400 rounded-full" style="width: 42%;"></div>
+                    </div>
+                    <p id="stat-temp-note" class="text-[11px] text-slate-400 mt-2">乍暖還寒，注意保暖</p>
+                </div>
+
+                <!-- 節氣分類屬性標籤 -->
+                <div class="bg-slate-900/90 border border-slate-800 p-4 rounded-2xl flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                        <span>🏷️ 節氣科學分類</span>
+                        <span id="stat-category-badge" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">反映季節</span>
+                    </div>
+                    <p id="stat-category-desc" class="text-xs text-slate-200 font-medium leading-relaxed mt-1">
+                        標誌著春季的正式開始。
+                    </p>
+                </div>
+            </div>
+
+            <!-- 3. 課堂核心解說卡片：意義、物候與農諺 -->
+            <div class="bg-slate-900/90 border border-slate-800 p-4 sm:p-5 rounded-3xl shadow-xl grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                <div class="md:col-span-8 space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-5 bg-amber-400 rounded-full"></span>
+                        <h3 class="text-sm sm:text-base font-bold text-amber-300">節氣由來與生活意義</h3>
+                    </div>
+                    <p id="detail-meaning" class="text-sm sm:text-base text-slate-200 leading-relaxed">
+                        「立」是開始的意思。立春代表寒冷的冬天結束，溫暖的春天即將到來，農夫開始準備春耕播種。
+                    </p>
+                    <div class="pt-1 flex flex-wrap items-center gap-2 text-xs">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+                            🌿 <strong>自然物候：</strong><span id="detail-phenology">東風解凍、蟄蟲始振、魚陟負冰</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 趣味農諺 / 習俗便利貼 -->
+                <div class="md:col-span-4 bg-amber-500/10 border border-amber-500/30 p-3.5 rounded-2xl">
+                    <div class="text-xs font-bold text-amber-400 mb-1 flex items-center gap-1">
+                        <span>📜 經典農諺與習俗</span>
+                    </div>
+                    <p id="detail-proverb" class="font-serif-tc text-sm sm:text-base font-bold text-amber-100 leading-snug">
+                        「立春落雨透清明」
+                    </p>
+                    <p id="detail-custom" class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        習俗上會「咬春」（吃春捲、蘿蔔），祈求一整年健康平安。
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 底部：24 節氣完整時間軸快速點選條 -->
+    <footer class="w-full max-w-7xl mx-auto mt-4 bg-slate-900/80 border border-slate-800 p-2.5 rounded-2xl">
+        <div id="timeline-strip" class="grid grid-cols-6 sm:grid-cols-12 lg:grid-cols-24 gap-1">
+            <!-- 由 JS 動態生成 24 個節氣按鈕 -->
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * 二十四節氣完整教學資料庫
+         * 包含：名稱、拼音、國曆日期、黃經角度、季節、分類、太陽高度、日照時數、氣溫、意義、物候、農諺、習俗與視覺主題
+         */
+        const solarTermsData = [
+            // --- 春季 (Spring) ---
+            {
+                name: "立春", pinyin: "lì chūn", date: "2月3-5日", angle: 315, season: "spring", seasonLabel: "春季・萬物復蘇",
+                category: "反映季節", categoryDesc: "與立夏、立秋、立冬合稱「四立」，標誌四季的開始。",
+                sunY: 165, daylight: 11.1, daylightPct: 46, daylightNote: "白天漸長，陽光日漸柔和",
+                tempLabel: "微寒轉暖 (15°C)", tempPct: 38, tempNote: "乍暖還寒，早晚仍涼",
+                weatherType: "sprout", weatherIcon: "🌱", weatherSummary: "東風解凍，大地回暖，草木開始抽出新芽。",
+                meaning: "「立」是開始的意思。立春代表寒冷的冬天結束，萬物甦醒，農民開始整地準備春耕。",
+                phenology: "東風解凍、蟄蟲始振、魚陟負冰",
+                proverb: "「一年之計在於春」", custom: "習俗上會吃春捲、蘿蔔，稱為「咬春」，象徵迎接新春生機。"
+            },
+            {
+                name: "雨水", pinyin: "yǔ shuǐ", date: "2月18-20日", angle: 330, season: "spring", seasonLabel: "春季・甘霖滋潤",
+                category: "反映降水", categoryDesc: "與穀雨、小雪、大雪直接反映降水現象與水量變化。",
+                sunY: 152, daylight: 11.4, daylightPct: 48, daylightNote: "日照穩定增加",
+                tempLabel: "溫和濕潤 (17°C)", tempPct: 44, tempNote: "水氣增多，空氣濕潤",
+                weatherType: "rain", weatherIcon: "🌧️", weatherSummary: "氣溫回升，冰雪融化，降雨量開始逐漸增加。",
+                meaning: "太陽到達黃經330度，天氣轉暖，降雪減少而春雨增多，正好滋潤剛播種的農作物。",
+                phenology: "獺祭魚、鴻雁來、草木萌動",
+                proverb: "「春雨貴如油」", custom: "此時春雨綿綿，非常適合播種與插秧，農夫最盼望充足的雨水。"
+            },
+            {
+                name: "驚蟄", pinyin: "jīng zhé", date: "3月5-7日", angle: 345, season: "spring", seasonLabel: "春季・春雷乍響",
+                category: "反映物候", categoryDesc: "與清明、小滿、芒種反映自然界動植物的生長節律。",
+                sunY: 138, daylight: 11.7, daylightPct: 49, daylightNote: "晝夜長度接近相等",
+                tempLabel: "明顯回暖 (19°C)", tempPct: 50, tempNote: "春雷初響，氣溫上升快",
+                weatherType: "thunder", weatherIcon: "⚡", weatherSummary: "春雷驚醒了在土裡冬眠的小動物與昆蟲。",
+                meaning: "「蟄」是藏伏冬眠的意思。春雷轟隆作響，把冬天躲在泥土裡睡覺的青蛙、昆蟲都叫醒了！",
+                phenology: "桃始華、倉庚鳴、鷹化為鳩",
+                proverb: "「驚蟄聞雷米似泥」", custom: "若驚蟄當天打雷，代表風調雨順、稻穀豐收；民間也有「祭白虎」祈求平安的習俗。"
+            },
+            {
+                name: "春分", pinyin: "chūn fēn", date: "3月20-22日", angle: 0, season: "spring", seasonLabel: "春季・晝夜均分",
+                category: "天文節氣", categoryDesc: "與夏至、秋分、冬至反映太陽直射點與晝夜長短極值。",
+                sunY: 120, daylight: 12.0, daylightPct: 50, daylightNote: "✨ 全球晝夜等長（各12小時）",
+                tempLabel: "氣候宜人 (21°C)", tempPct: 56, tempNote: "不冷不熱，春意正濃",
+                weatherType: "blossom", weatherIcon: "🌸", weatherSummary: "太陽直射赤道，白天與黑夜一樣長，百花盛開。",
+                meaning: "「分」是平分的意思。這一天太陽直射赤道，白天和黑夜各12小時，也剛好是春季的一半。",
+                phenology: "玄鳥至、雷乃發聲、始電",
+                proverb: "「春分秋分，晝夜平分」", custom: "各地流行「春分立蛋」的趣味遊戲，傳說這天最容易把雞蛋立起來！"
+            },
+            {
+                name: "清明", pinyin: "qīng míng", date: "4月4-6日", angle: 15, season: "spring", seasonLabel: "春季・氣清景明",
+                category: "反映物候", categoryDesc: "既是自然節氣，也是重要的傳統慎終追遠節日。",
+                sunY: 105, daylight: 12.4, daylightPct: 52, daylightNote: "白天開始明顯比黑夜長",
+                tempLabel: "溫暖舒爽 (23°C)", tempPct: 62, tempNote: "陽光和煦，草木茂盛",
+                weatherType: "blossom", weatherIcon: "🌿", weatherSummary: "天氣晴朗溫暖，草木一片翠綠，空氣清新明亮。",
+                meaning: "此時天氣「氣清景明」，萬物欣欣向榮，正是植樹造林與春遊踏青的最佳時節。",
+                phenology: "桐始華、田鼠化為鴽、虹始見",
+                proverb: "「清明時節雨紛紛」", custom: "家家戶戶會掃墓祭祖、吃潤餅或草仔粿，並到郊外踏青放風箏。"
+            },
+            {
+                name: "穀雨", pinyin: "gǔ yǔ", date: "4月19-21日", angle: 30, season: "spring", seasonLabel: "春季・雨生百穀",
+                category: "反映降水", categoryDesc: "春季最後一個節氣，代表寒潮天氣基本結束。",
+                sunY: 92, daylight: 12.8, daylightPct: 53, daylightNote: "日照充足，利於作物生長",
+                tempLabel: "溫暖多雨 (25°C)", tempPct: 68, tempNote: "氣溫穩定回升，雨量充沛",
+                weatherType: "rain", weatherIcon: "🌾", weatherSummary: "春雨滋潤大地，田裡的秧苗與百穀茁壯成長。",
+                meaning: "取自「雨生百穀」之意。這時雨水充足而及時，剛插下的秧苗得到滋潤，長得又快又好。",
+                phenology: "萍始生、鳴鳩拂其羽、戴勝降於桑",
+                proverb: "「清明斷雪，穀雨斷霜」", custom: "台灣與南方茶區會在穀雨前後採摘春茶，稱為「穀雨茶」，香氣特別清雅。"
+            },
+
+            // --- 夏季 (Summer) ---
+            {
+                name: "立夏", pinyin: "lì xià", date: "5月5-7日", angle: 45, season: "summer", seasonLabel: "夏季・萬物繁茂",
+                category: "反映季節", categoryDesc: "告別春天，夏季正式登場，氣溫明顯升高。",
+                sunY: 78, daylight: 13.1, daylightPct: 55, daylightNote: "白晝持續變長",
+                tempLabel: "初夏溫暖 (27°C)", tempPct: 74, tempNote: "暑氣漸起，雷雨增多",
+                weatherType: "sunbeam", weatherIcon: "☀️", weatherSummary: "陽光變得熾熱，青蛙開始鳴叫，萬物進入旺季。",
+                meaning: "立夏表示春天結束、夏天開始。氣溫明顯升高，農作物進入快速生長與結實的階段。",
+                phenology: "螻蟈鳴、蚯蚓出、王瓜生",
+                proverb: "「立夏不下，旱到麥罷」", custom: "古人有「立夏秤人」的習俗，量體重祈求夏天不消瘦、不中暑。"
+            },
+            {
+                name: "小滿", pinyin: "xiǎo mǎn", date: "5月20-22日", angle: 60, season: "summer", seasonLabel: "夏季・麥穗初飽",
+                category: "反映物候", categoryDesc: "農作物籽粒開始灌漿飽滿，但還未完全成熟。",
+                sunY: 66, daylight: 13.4, daylightPct: 56, daylightNote: "日照時間接近全年高峰",
+                tempLabel: "濕熱多雨 (29°C)", tempPct: 79, tempNote: "梅雨季來臨，水氣充沛",
+                weatherType: "rain", weatherIcon: "🌾", weatherSummary: "稻麥的穀粒開始變得飽滿，江河水量也逐漸豐滿。",
+                meaning: "「小滿」有雙重含義：一是北方小麥籽粒開始飽滿但未全熟；二是南方雨水豐沛，河水漸滿。",
+                phenology: "苦菜秀、靡草死、麥秋至",
+                proverb: "「小滿雨水相趕」", custom: "台灣此時正值梅雨季節，提醒大家出門要記得帶雨具並注意防潮。"
+            },
+            {
+                name: "芒種", pinyin: "máng zhòng", date: "6月5-7日", angle: 75, season: "summer", seasonLabel: "夏季・忙種忙收",
+                category: "反映物候", categoryDesc: "農事最繁忙的時節，既有收成也要播種。",
+                sunY: 56, daylight: 13.6, daylightPct: 57, daylightNote: "白天非常漫長",
+                tempLabel: "炎熱潮濕 (31°C)", tempPct: 84, tempNote: "氣溫高、濕度大",
+                weatherType: "sunbeam", weatherIcon: "🚜", weatherSummary: "有芒的麥子成熟收割，晚稻也要趕緊播種。",
+                meaning: "「芒種」指有芒的作物（如大麥、小麥）成熟可收，同時也是播種晚稻的關鍵時機，諧音「忙種」。",
+                phenology: "螳螂生、鵙始鳴、反舌無聲",
+                proverb: "「芒種夏至，檨仔（芒果）落蒂」", custom: "台灣此時正是芒果、荔枝、鳳梨等夏季水果盛產香甜的季節！"
+            },
+            {
+                name: "夏至", pinyin: "xià zhì", date: "6月21-22日", angle: 90, season: "summer", seasonLabel: "夏季・白晝最長",
+                category: "天文節氣", categoryDesc: "太陽直射北回歸線，北半球白晝達到全年最長。",
+                sunY: 42, daylight: 13.8, daylightPct: 62, daylightNote: "🔥 全年白晝最長、黑夜最短！",
+                tempLabel: "盛夏炎熱 (33°C)", tempPct: 90, tempNote: "太陽幾乎直射頭頂，影子最短",
+                weatherType: "sunbeam", weatherIcon: "🌞", weatherSummary: "太陽高度角達到全年最高，正午幾乎看不到影子。",
+                meaning: "「至」是極點的意思。夏至這天太陽直射北回歸線（經過台灣嘉義、花蓮），是全年白天最長的一天。",
+                phenology: "鹿角解、蜩始鳴、半夏生",
+                proverb: "「夏至風颱就出世」", custom: "俗話說「冬至湯圓、夏至麵」，夏天吃涼麵既消暑又象徵「長壽（長線）」。"
+            },
+            {
+                name: "小暑", pinyin: "xiǎo shǔ", date: "7月6-8日", angle: 105, season: "summer", seasonLabel: "夏季・暑氣漸盛",
+                category: "反映氣溫", categoryDesc: "與大暑、處暑、小寒、大寒直接反映冷暖氣溫變化。",
+                sunY: 52, daylight: 13.6, daylightPct: 58, daylightNote: "白晝開始極緩慢縮短",
+                tempLabel: "酷熱難耐 (34°C)", tempPct: 94, tempNote: "進入伏天，天氣悶熱",
+                weatherType: "sunbeam", weatherIcon: "🥵", weatherSummary: "暑氣開始蒸騰，天氣非常炎熱，但還不是最熱的時候。",
+                meaning: "「暑」是炎熱的意思。小暑代表天氣開始進入酷熱階段，雷陣雨與颱風也開始頻繁出現。",
+                phenology: "溫風至、蟋蟀居壁、鷹始摯",
+                proverb: "「小暑過，一日熱三分」", custom: "人們喜歡在夏夜納涼、吃西瓜消暑，農民則忙著搶收第一期稻作。"
+            },
+            {
+                name: "大暑", pinyin: "dà shǔ", date: "7月22-24日", angle: 120, season: "summer", seasonLabel: "夏季・全年最熱",
+                category: "反映氣溫", categoryDesc: "一年之中陽光最猛烈、氣溫最高的節氣。",
+                sunY: 64, daylight: 13.3, daylightPct: 56, daylightNote: "陽光依然強烈持久",
+                tempLabel: "極度酷熱 (36°C)", tempPct: 100, tempNote: "🔥 全年氣溫最高峰！",
+                weatherType: "sunbeam", weatherIcon: "🔥", weatherSummary: "烈日當空，大地像火爐般炎熱，午後常有大雷雨。",
+                meaning: "大暑是一年中最熱的節氣。高溫加上充沛雨水，讓喜溫的農作物（如水稻、甘蔗）生長達到頂峰。",
+                phenology: "腐草為螢、土潤溽暑、大雨時行",
+                proverb: "「大暑熱不透，大水風颱到」", custom: "台灣有「大暑吃鳳梨」的習俗，因為這時的鳳梨最甜，且台語諧音「旺來」。"
+            },
+
+            // --- 秋季 (Autumn) ---
+            {
+                name: "立秋", pinyin: "lì qiū", date: "8月7-9日", angle: 135, season: "autumn", seasonLabel: "秋季・暑去涼來",
+                category: "反映季節", categoryDesc: "秋季的第一個節氣，代表炎夏即將過去，秋意萌生。",
+                sunY: 80, daylight: 12.9, daylightPct: 54, daylightNote: "白天明顯比盛夏縮短",
+                tempLabel: "秋老虎仍熱 (32°C)", tempPct: 85, tempNote: "白天仍熱，但早晚已有涼風",
+                weatherType: "leaf", weatherIcon: "🍂", weatherSummary: "梧桐樹開始落葉，早晚吹起一絲絲涼爽的秋風。",
+                meaning: "立秋代表秋天開始，雖然白天太陽依然很曬（稱為「秋老虎」），但早晚溫差開始變大。",
+                phenology: "涼風至、白露生、寒蟬鳴",
+                proverb: "「一場秋雨一場寒」", custom: "民間流行「貼秋膘」，夏天胃口不好變瘦了，立秋這天要吃些營養美食補身體。"
+            },
+            {
+                name: "處暑", pinyin: "chǔ shǔ", date: "8月22-24日", angle: 150, season: "autumn", seasonLabel: "秋季・暑氣止息",
+                category: "反映氣溫", categoryDesc: "「處」是躲藏、終止的意思，表示炎熱的暑天正式結束。",
+                sunY: 96, daylight: 12.5, daylightPct: 52, daylightNote: "晝夜長短逐漸接近",
+                tempLabel: "天高氣爽 (29°C)", tempPct: 76, tempNote: "暑氣消退，秋高氣爽",
+                weatherType: "leaf", weatherIcon: "🌤️", weatherSummary: "炎熱的暑氣到此為止，天空變得高遠蔚藍。",
+                meaning: "許多人常誤以為處暑是「處在暑熱中」，其實「處」是停止的意思，代表酷暑到此結束！",
+                phenology: "鷹乃祭鳥、天地始肅、禾乃登",
+                proverb: "「處暑天還暑，好似秋老虎」", custom: "此時正值農曆七月中元節前後，民間有放水燈、祭拜好兄弟的傳統文化。"
+            },
+            {
+                name: "白露", pinyin: "bái lù", date: "9月7-9日", angle: 165, season: "autumn", seasonLabel: "秋季・露凝而白",
+                category: "反映氣溫", categoryDesc: "夜間氣溫下降，水氣在草木上凝結成晶瑩的白露。",
+                sunY: 110, daylight: 12.2, daylightPct: 51, daylightNote: "即將迎來秋分晝夜平分",
+                tempLabel: "早晚偏涼 (26°C)", tempPct: 68, tempNote: "日夜溫差全年最大",
+                weatherType: "dew", weatherIcon: "💧", weatherSummary: "清晨草葉上掛滿晶瑩剔透的露珠，秋意濃厚。",
+                meaning: "天氣轉涼，夜晚水氣遇到冷空氣，在花草樹木上凝結成白色小露珠，所以稱為「白露」。",
+                phenology: "鴻雁來、玄鳥歸、群鳥養羞",
+                proverb: "「白露秋分夜，一夜冷一夜」", custom: "俗話說「白露身不露」，提醒小朋友早晚要加件薄外套，小心著涼。"
+            },
+            {
+                name: "秋分", pinyin: "qiū fēn", date: "9月22-24日", angle: 180, season: "autumn", seasonLabel: "秋季・金風送爽",
+                category: "天文節氣", categoryDesc: "太陽再次直射赤道，全球晝夜等長，秋季過了一半。",
+                sunY: 120, daylight: 12.0, daylightPct: 50, daylightNote: "✨ 全球晝夜再次等長（各12小時）",
+                tempLabel: "秋高氣爽 (24°C)", tempPct: 62, tempNote: "風和日麗，最適合出遊",
+                weatherType: "leaf", weatherIcon: "🍁", weatherSummary: "楓葉漸紅，稻穗金黃低垂，白天黑夜一樣長。",
+                meaning: "秋分這天太陽再次直射赤道，晝夜平分。過了秋分之後，北半球的白天就會比黑夜短了。",
+                phenology: "雷始收聲、蟄蟲坯戶、水始涸",
+                proverb: "「秋分天氣白雲多，處處歡歌好晚禾」", custom: "秋分與中秋節時間相近，正值文旦柚子、柿子與螃蟹最肥美的時節。"
+            },
+            {
+                name: "寒露", pinyin: "hán lù", date: "10月8-9日", angle: 195, season: "autumn", seasonLabel: "秋季・露水寒涼",
+                category: "反映氣溫", categoryDesc: "氣溫比白露時更低，地面的露水變得更冷、快要凝結。",
+                sunY: 138, daylight: 11.6, daylightPct: 48, daylightNote: "黑夜開始明顯變長",
+                tempLabel: "秋意轉寒 (21°C)", tempPct: 54, tempNote: "東北季風增強，風吹有寒意",
+                weatherType: "leaf", weatherIcon: "🍂", weatherSummary: "露水帶著寒意，候鳥成群結隊向南方遷徙過冬。",
+                meaning: "如果說「白露」是炎熱向涼爽的過渡，那麼「寒露」就是涼爽向寒冷的轉折點。",
+                phenology: "鴻雁來賓、雀入大水為蛤、菊有黃華",
+                proverb: "「寒露腳不露」", custom: "重陽節常在寒露前後，民間有登高望遠、賞菊花與敬老的習俗。"
+            },
+            {
+                name: "霜降", pinyin: "shuāng jiàng", date: "10月23-24日", angle: 210, season: "autumn", seasonLabel: "秋季・初霜凝結",
+                category: "反映氣溫", categoryDesc: "秋季最後一個節氣，天氣漸冷，開始出現初霜。",
+                sunY: 154, daylight: 11.3, daylightPct: 47, daylightNote: "日照時間繼續縮短",
+                tempLabel: "深秋寒涼 (19°C)", tempPct: 46, tempNote: "高山地區清晨可見白霜",
+                weatherType: "leaf", weatherIcon: "🍁", weatherSummary: "氣溫驟降，草木枯黃，山林染上一片火紅楓葉。",
+                meaning: "「霜降」表示天氣漸冷，水氣在地面或植物上凝結成白色的冰晶（霜），冬天馬上就要來了。",
+                phenology: "豺乃祭獸、草木黃落、蟄蟲咸俯",
+                proverb: "「霜降吃丁柿，不會流鼻涕」", custom: "此時柿子完全成熟、皮薄肉甜，吃紅柿子既能禦寒又能補充營養。"
+            },
+
+            // --- 冬季 (Winter) ---
+            {
+                name: "立冬", pinyin: "lì dōng", date: "11月7-8日", angle: 225, season: "winter", seasonLabel: "冬季・萬物收藏",
+                category: "反映季節", categoryDesc: "冬季正式開始，萬物趨於休止，準備度過寒冬。",
+                sunY: 168, daylight: 11.0, daylightPct: 45, daylightNote: "天黑得越來越早",
+                tempLabel: "初冬微寒 (17°C)", tempPct: 40, tempNote: "冷空氣南下，需要穿長袖外套",
+                weatherType: "wind", weatherIcon: "🧣", weatherSummary: "北風吹起，農作物收割完畢入倉，動物準備冬眠。",
+                meaning: "「立冬」代表冬天來臨。古人把立冬當作重要的節日，慶祝一年辛勤耕作的豐收。",
+                phenology: "水始冰、地始凍、雉入大水為蜃",
+                proverb: "「立冬補冬，補嘴空」", custom: "台灣人最重視「立冬進補」，家家戶戶會煮麻油雞、薑母鴨或四神湯暖身。"
+            },
+            {
+                name: "小雪", pinyin: "xiǎo xuě", date: "11月22-23日", angle: 240, season: "winter", seasonLabel: "冬季・寒氣初凝",
+                category: "反映降水", categoryDesc: "北方氣溫降到0°C以下，開始降下小雪，但雪量還不大。",
+                sunY: 180, daylight: 10.7, daylightPct: 44, daylightNote: "日照角度低，陽光斜射",
+                tempLabel: "寒冷乾燥 (15°C)", tempPct: 32, tempNote: "寒流開始報到",
+                weatherType: "snow", weatherIcon: "🌨️", weatherSummary: "高緯度與高山地區開始飄起細小的雪花。",
+                meaning: "天氣已經很冷，降水形式由雨變成雪，但因為地寒未深，雪下得還不大，所以叫「小雪」。",
+                phenology: "虹藏不見、天氣上升地氣下降、閉塞而成冬",
+                proverb: "「小雪雪滿天，來年必豐年」", custom: "適當的降雪能凍死土裡的害蟲，就像給大地蓋上一層棉被，保護冬小麥。"
+            },
+            {
+                name: "大雪", pinyin: "dà xuě", date: "12月6-8日", angle: 255, season: "winter", seasonLabel: "冬季・瑞雪紛飛",
+                category: "反映降水", categoryDesc: "降雪量增多，地面可能積起厚厚的白雪。",
+                sunY: 192, daylight: 10.5, daylightPct: 42, daylightNote: "白晝非常短暫",
+                tempLabel: "嚴寒低溫 (13°C)", tempPct: 24, tempNote: "冷氣團頻繁影響",
+                weatherType: "snow", weatherIcon: "❄️", weatherSummary: "寒風凜冽，雪花紛飛，大地換上一片銀白新裝。",
+                meaning: "大雪代表天氣更冷，降雪的可能性與雪量都比小雪時更大，台灣合歡山、玉山也常在此時降雪。",
+                phenology: "鶡鴠不鳴、虎始交、荔挺出",
+                proverb: "「瑞雪兆豐年」", custom: "台灣西部沿海此時正值「烏魚季」，成群烏魚洄游南下，是漁民豐收的季節。"
+            },
+            {
+                name: "冬至", pinyin: "dōng zhì", date: "12月21-23日", angle: 270, season: "winter", seasonLabel: "冬季・黑夜最長",
+                category: "天文節氣", categoryDesc: "太陽直射南回歸線，北半球白晝最短、黑夜最長。",
+                sunY: 205, daylight: 10.3, daylightPct: 38, daylightNote: "🌙 全年白晝最短、黑夜最長！",
+                tempLabel: "深冬寒冷 (12°C)", tempPct: 18, tempNote: "太陽斜射最厲害，影子最長",
+                weatherType: "snow", weatherIcon: "🥣", weatherSummary: "太陽高度角全年最低，過了這天白天就會慢慢變長。",
+                meaning: "冬至是一年中白天最短、夜晚最長的一天。古人認為冬至後陽氣開始回升，因此有「冬至大如年」的說法。",
+                phenology: "蚯蚓結、麋角解、水泉動",
+                proverb: "「吃了冬至圓，就算多一歲」", custom: "家家戶戶團圓煮湯圓（紅白湯圓或包餡湯圓），象徵圓滿與添歲。"
+            },
+            {
+                name: "小寒", pinyin: "xiǎo hán", date: "1月5-7日", angle: 285, season: "winter", seasonLabel: "冬季・天寒地凍",
+                category: "反映氣溫", categoryDesc: "冷空氣不斷積累，天氣進入一年中最寒冷的時期。",
+                sunY: 194, daylight: 10.5, daylightPct: 41, daylightNote: "白晝已開始極緩慢回升",
+                tempLabel: "酷寒冰冷 (11°C)", tempPct: 12, tempNote: "寒風刺骨，梅花凌寒綻放",
+                weatherType: "snow", weatherIcon: "⛄", weatherSummary: "天寒地凍，但堅強的梅花卻在寒風中傲然開放。",
+                meaning: "「寒」是寒冷的意思。小寒標誌著開始進入一年中最冷的日子，雖然白天變長了，但地面熱量散失多，反而更冷。",
+                phenology: "雁北鄉、鵲始巢、雉始雊",
+                proverb: "「小寒大寒，冷成冰團」", custom: "臘梅花開香氣撲鼻，正是賞梅的好時節，人們也開始準備過農曆新年的年貨。"
+            },
+            {
+                name: "大寒", pinyin: "dà hán", date: "1月20-21日", angle: 300, season: "winter", seasonLabel: "冬季・歲末極寒",
+                category: "反映氣溫", categoryDesc: "二十四節氣的最後一個，極寒之後便是春暖花開。",
+                sunY: 180, daylight: 10.8, daylightPct: 44, daylightNote: "春天的腳步已經不遠了",
+                tempLabel: "全年最冷 (10°C)", tempPct: 6, tempNote: "❄️ 全年氣溫最低峰！",
+                weatherType: "snow", weatherIcon: "🧧", weatherSummary: "寒氣達到頂點，家家戶戶大掃除，喜氣洋洋迎接新年。",
+                meaning: "大寒是二十四節氣的最後一站，天氣寒冷到極點。俗話說「寒極必暖」，過了大寒，很快又會回到「立春」的新循環！",
+                phenology: "雞始乳、征鳥厲疾、水澤腹堅",
+                proverb: "「大寒迎年，辭舊迎新」", custom: "大寒常與農曆除夕、春節相近，人們會大掃除、貼春聯、吃尾牙，迎接新的一年。"
+            }
+        ];
+
+        // 季節視覺配色主題
+        const seasonThemes = {
+            spring: {
+                badgeBg: "bg-emerald-500/20", badgeText: "text-emerald-300",
+                sky: "linear-gradient(180deg, #0284c7 0%, #bae6fd 100%)",
+                hillBack: "#34d399", hillFront: "#10b981", ground: "#059669",
+                barColor: "bg-emerald-400", arcColor: "#10b981"
+            },
+            summer: {
+                badgeBg: "bg-rose-500/20", badgeText: "text-rose-300",
+                sky: "linear-gradient(180deg, #1d4ed8 0%, #38bdf8 65%, #fef08a 100%)",
+                hillBack: "#16a34a", hillFront: "#15803d", ground: "#166534",
+                barColor: "bg-rose-500", arcColor: "#f43f5e"
+            },
+            autumn: {
+                badgeBg: "bg-amber-500/20", badgeText: "text-amber-300",
+                sky: "linear-gradient(180deg, #b45309 0%, #f59e0b 55%, #fef3c7 100%)",
+                hillBack: "#d97706", hillFront: "#b45309", ground: "#92400e",
+                barColor: "bg-amber-400", arcColor: "#f59e0b"
+            },
+            winter: {
+                badgeBg: "bg-sky-500/20", badgeText: "text-sky-300",
+                sky: "linear-gradient(180deg, #1e293b 0%, #64748b 65%, #cbd5e1 100%)",
+                hillBack: "#94a3b8", hillFront: "#64748b", ground: "#e2e8f0",
+                barColor: "bg-sky-400", arcColor: "#38bdf8"
+            }
+        };
+
+        let currentIndex = 0;
+        let autoTourTimer = null;
+        let isAutoTourActive = false;
+        // 語音模式：'name' (僅讀節氣名稱), 'full' (讀節氣名稱+由來意義), 'off' (靜音)
+        let ttsMode = 'name';
+        let selectedVoice = null;
+        let currentUtterance = null; // 全域保存避免瀏覽器GC中斷長句朗讀
+
+        /**
+         * 初始化台灣繁體中文 (zh-TW) 語音庫
+         */
+        function initSpeechSynthesis() {
+            if (!('speechSynthesis' in window)) return;
+            const loadVoices = () => {
+                const voices = window.speechSynthesis.getVoices();
+                // 優先尋找台灣繁體中文語音 (zh-TW)，其次為一般中文語音
+                selectedVoice = voices.find(v => v.lang === 'zh-TW' && (v.name.includes('Google') || v.name.includes('Mei-Jia') || v.name.includes('HsiaoChen')))
+                             || voices.find(v => v.lang === 'zh-TW')
+                             || voices.find(v => v.lang.startsWith('zh'));
+            };
+            loadVoices();
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        /**
+         * 切換語音朗讀模式 (僅節氣名 -> 完整解說 -> 關閉)
+         */
+        function toggleTTS() {
+            const iconEl = document.getElementById('tts-icon');
+            const textEl = document.getElementById('tts-text');
+            const btnEl = document.getElementById('btn-tts');
+
+            if (ttsMode === 'name') {
+                ttsMode = 'full';
+                iconEl.textContent = '🗣️';
+                textEl.textContent = '語音：完整解說';
+                btnEl.classList.add('border-emerald-500/50', 'text-emerald-300');
+                btnEl.classList.remove('border-amber-500/40', 'text-amber-300');
+                speakTerm(solarTermsData[currentIndex], true, () => {
+                    if (isAutoTourActive) scheduleNextTourStep();
+                });
+            } else if (ttsMode === 'full') {
+                ttsMode = 'off';
+                iconEl.textContent = '🔇';
+                textEl.textContent = '語音：關';
+                btnEl.classList.remove('border-emerald-500/50', 'text-emerald-300', 'border-amber-500/40', 'text-amber-300');
+                btnEl.classList.add('border-slate-700', 'text-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (isAutoTourActive) scheduleNextTourStep();
+            } else {
+                ttsMode = 'name';
+                iconEl.textContent = '🔊';
+                textEl.textContent = '語音：開 (僅節氣名)';
+                btnEl.classList.remove('border-slate-700', 'text-slate-400');
+                btnEl.classList.add('border-amber-500/40', 'text-amber-300');
+                speakTerm(solarTermsData[currentIndex], true, () => {
+                    if (isAutoTourActive) scheduleNextTourStep();
+                });
+            }
+        }
+
+        /**
+         * 執行中文語音發音
+         * @param {Object} term 節氣資料物件
+         * @param {Boolean} forceSpeak 是否強制發音
+         * @param {Function} onCompleteCallback 朗讀完畢後的回呼函式
+         */
+        function speakTerm(term, forceSpeak = false, onCompleteCallback = null) {
+            if (ttsMode === 'off' && !forceSpeak) {
+                if (onCompleteCallback) onCompleteCallback();
+                return;
+            }
+            if (!('speechSynthesis' in window)) {
+                if (onCompleteCallback) onCompleteCallback();
+                return;
+            }
+
+            // 停止前一段尚未唸完的語音，避免重疊
+            window.speechSynthesis.cancel();
+
+            // 完整解說模式：直接朗讀「節氣名稱」＋「說明內文」，不唸標題字
+            const meaningText = document.getElementById('detail-meaning')?.textContent?.trim() || term.meaning;
+            const textToSpeak = (ttsMode === 'full') 
+                ? `${term.name}。${meaningText}` 
+                : term.name;
+
+            currentUtterance = new SpeechSynthesisUtterance(textToSpeak);
+            currentUtterance.lang = 'zh-TW';
+            if (selectedVoice) {
+                currentUtterance.voice = selectedVoice;
+            }
+            // 語速微調，讓小學生聽得更清楚
+            currentUtterance.rate = ttsMode === 'full' ? 0.95 : 0.9;
+            currentUtterance.pitch = 1.05;
+
+            currentUtterance.onend = () => {
+                currentUtterance = null;
+                if (onCompleteCallback) onCompleteCallback();
+            };
+
+            currentUtterance.onerror = () => {
+                currentUtterance = null;
+                if (onCompleteCallback) onCompleteCallback();
+            };
+
+            window.speechSynthesis.speak(currentUtterance);
+        }
+
+        /**
+         * 初始化 SVG 24 節氣天文輪盤與底部時間軸
+         */
+        function initWheelAndTimeline() {
+            const rotor = document.getElementById('wheel-rotor');
+            const strip = document.getElementById('timeline-strip');
+            const cx = 250, cy = 250, rDot = 215, rText = 182;
+
+            solarTermsData.forEach((term, idx) => {
+                // 每個節氣相隔 15 度，讓第 0 個 (立春) 初始位於正上方 (-90度)
+                const deg = idx * 15 - 90;
+                const rad = (deg * Math.PI) / 180;
+
+                const xDot = cx + rDot * Math.cos(rad);
+                const yDot = cy + rDot * Math.sin(rad);
+
+                const xText = cx + rText * Math.cos(rad);
+                const yText = cy + rText * Math.sin(rad);
+
+                const theme = seasonThemes[term.season];
+
+                // 建立輪盤上的節氣節點群組
+                const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                g.setAttribute("class", "term-node");
+                g.setAttribute("id", `wheel-node-${idx}`);
+                g.onclick = () => {
+                    stopAutoTour();
+                    selectTerm(idx);
+                };
+
+                // 外圈圓點
+                const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                circle.setAttribute("cx", xDot);
+                circle.setAttribute("cy", yDot);
+                circle.setAttribute("r", idx % 6 === 0 || idx % 6 === 3 ? "7" : "5");
+                circle.setAttribute("fill", theme.arcColor);
+                circle.setAttribute("stroke", "#0f172a");
+                circle.setAttribute("stroke-width", "2");
+
+                // 節氣名稱文字 (沿圓周切線方向排列)
+                const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                text.setAttribute("x", xText);
+                text.setAttribute("y", yText);
+                text.setAttribute("text-anchor", "middle");
+                text.setAttribute("dominant-baseline", "middle");
+                text.setAttribute("fill", "#cbd5e1");
+                text.setAttribute("font-size", idx % 6 === 3 ? "13" : "11");
+                text.setAttribute("font-weight", idx % 6 === 0 || idx % 6 === 3 ? "900" : "600");
+                text.setAttribute("transform", `rotate(${deg + 90}, ${xText}, ${yText})`);
+                text.textContent = term.name;
+
+                g.appendChild(circle);
+                g.appendChild(text);
+                rotor.appendChild(g);
+
+                // 同步建立底部 24 節氣快速按鈕
+                const btn = document.createElement('button');
+                btn.id = `strip-btn-${idx}`;
+                btn.className = "py-1.5 px-1 rounded-lg text-[11px] sm:text-xs font-bold text-slate-300 bg-slate-800/70 hover:bg-slate-700 border border-slate-700/60 transition truncate";
+                btn.textContent = term.name;
+                btn.onclick = () => {
+                    stopAutoTour();
+                    selectTerm(idx);
+                };
+                strip.appendChild(btn);
+            });
+        }
+
+        /**
+         * 選擇並渲染指定節氣 (0 ~ 23)
+         */
+        function selectTerm(idx, shouldSpeak = true) {
+            currentIndex = idx;
+            const term = solarTermsData[idx];
+            const theme = seasonThemes[term.season];
+
+            // 1. 旋轉輪盤，使選中的節氣對齊頂部 12 點鐘指針
+            const rotationDeg = -idx * 15;
+            document.getElementById('wheel-rotor').style.transform = `rotate(${rotationDeg}deg)`;
+
+            // 更新輪盤中心文字與黃經角度
+            document.getElementById('wheel-center-name').textContent = term.name;
+            document.getElementById('wheel-center-date').textContent = term.date;
+            document.getElementById('ecliptic-angle').textContent = `黃經 ${term.angle}°`;
+
+            // 高亮輪盤節點與底部按鈕
+            solarTermsData.forEach((_, i) => {
+                const node = document.getElementById(`wheel-node-${i}`);
+                const textEl = node.querySelector('text');
+                const circleEl = node.querySelector('circle');
+                const stripBtn = document.getElementById(`strip-btn-${i}`);
+
+                if (i === idx) {
+                    textEl.setAttribute("fill", "#fef08a");
+                    textEl.setAttribute("font-size", "15");
+                    circleEl.setAttribute("r", "9");
+                    circleEl.setAttribute("stroke", "#fef08a");
+                    stripBtn.classList.add("ring-2", "ring-amber-400", "bg-amber-500/20", "text-amber-200");
+                } else {
+                    textEl.setAttribute("fill", "#cbd5e1");
+                    textEl.setAttribute("font-size", i % 6 === 3 ? "13" : "11");
+                    circleEl.setAttribute("r", i % 6 === 0 || i % 6 === 3 ? "7" : "5");
+                    circleEl.setAttribute("stroke", "#0f172a");
+                    stripBtn.classList.remove("ring-2", "ring-amber-400", "bg-amber-500/20", "text-amber-200");
+                }
+            });
+
+            // 2. 更新生態景觀畫布 (天空漸層、山巒色彩、太陽高度)
+            document.getElementById('eco-sky').style.background = theme.sky;
+            document.getElementById('eco-hills-back').setAttribute('fill', theme.hillBack);
+            document.getElementById('eco-hills-front').setAttribute('fill', theme.hillFront);
+            document.getElementById('eco-ground').setAttribute('fill', theme.ground);
+
+            // 太陽根據節氣高度角移動 (夏至最高 y=42，冬至最低 y=205)
+            const sunEl = document.getElementById('eco-sun');
+            sunEl.setAttribute('transform', `translate(400, ${term.sunY})`);
+
+            // 更新氣候粒子特效
+            renderWeatherParticles(term.weatherType);
+
+            // 3. 更新標題與標籤
+            const badge = document.getElementById('badge-season');
+            badge.className = `px-2.5 py-0.5 rounded-md text-xs font-black ${theme.badgeBg} ${theme.badgeText}`;
+            badge.textContent = term.seasonLabel;
+
+            document.getElementById('detail-title').textContent = term.name;
+            document.getElementById('detail-pinyin').textContent = term.pinyin;
+            document.getElementById('detail-date').textContent = term.date;
+            document.getElementById('weather-icon').textContent = term.weatherIcon;
+            document.getElementById('weather-summary').textContent = term.weatherSummary;
+
+            // 4. 更新動態資訊圖表進度條
+            document.getElementById('stat-daylight-text').textContent = `${term.daylight} 小時`;
+            document.getElementById('bar-daylight').style.width = `${term.daylightPct}%`;
+            document.getElementById('stat-daylight-note').textContent = term.daylightNote;
+
+            document.getElementById('stat-temp-text').textContent = term.tempLabel;
+            const barTemp = document.getElementById('bar-temp');
+            barTemp.style.width = `${term.tempPct}%`;
+            barTemp.className = `smooth-bar h-full rounded-full ${theme.barColor}`;
+            document.getElementById('stat-temp-note').textContent = term.tempNote;
+
+            document.getElementById('stat-category-badge').textContent = term.category;
+            document.getElementById('stat-category-desc').textContent = term.categoryDesc;
+
+            // 5. 更新文化意義、物候與農諺 (先更新 DOM 文字，確保語音能抓到最新內容)
+            document.getElementById('detail-meaning').textContent = term.meaning;
+            document.getElementById('detail-phenology').textContent = term.phenology;
+            document.getElementById('detail-proverb').textContent = term.proverb;
+            document.getElementById('detail-custom').textContent = term.custom;
+
+            // 6. 觸發中文語音發音；若處於自動巡禮模式，則等整段語音朗讀完畢再排程下一節氣
+            if (shouldSpeak) {
+                speakTerm(term, false, () => {
+                    if (isAutoTourActive) {
+                        scheduleNextTourStep();
+                    }
+                });
+            } else if (isAutoTourActive) {
+                scheduleNextTourStep();
+            }
+        }
+
+        /**
+         * 根據節氣氣候類型渲染動態粒子特效 (雨、雪、花瓣、落葉、陽光微塵)
+         */
+        function renderWeatherParticles(type) {
+            const container = document.getElementById('weather-particles');
+            container.innerHTML = '';
+
+            const count = 14;
+            for (let i = 0; i < count; i++) {
+                const x = (i * 58 + (i % 3) * 20) % 780 + 10;
+                const delay = (i * 0.35) % 3.5;
+
+                if (type === 'rain') {
+                    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                    line.setAttribute("x1", x);
+                    line.setAttribute("y1", 0);
+                    line.setAttribute("x2", x - 6);
+                    line.setAttribute("y2", 16);
+                    line.setAttribute("stroke", "#bae6fd");
+                    line.setAttribute("stroke-width", "2");
+                    line.setAttribute("stroke-linecap", "round");
+                    line.setAttribute("class", "particle-fall");
+                    line.style.animationDelay = `${delay}s`;
+                    line.style.animationDuration = "1.6s";
+                    container.appendChild(line);
+                } else if (type === 'snow') {
+                    const snow = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                    snow.setAttribute("cx", x);
+                    snow.setAttribute("cy", 0);
+                    snow.setAttribute("r", (i % 3) + 2.5);
+                    snow.setAttribute("fill", "#ffffff");
+                    snow.setAttribute("class", "particle-fall");
+                    snow.style.animationDelay = `${delay}s`;
+                    snow.style.animationDuration = "4.2s";
+                    container.appendChild(snow);
+                } else if (type === 'blossom' || type === 'leaf') {
+                    const petal = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+                    petal.setAttribute("cx", x);
+                    petal.setAttribute("cy", 0);
+                    petal.setAttribute("rx", "6");
+                    petal.setAttribute("ry", "3.5");
+                    petal.setAttribute("fill", type === 'blossom' ? "#fbcfe8" : "#ea580c");
+                    petal.setAttribute("class", "particle-fall");
+                    petal.style.animationDelay = `${delay}s`;
+                    container.appendChild(petal);
+                } else if (type === 'thunder') {
+                    if (i % 4 === 0) {
+                        const bolt = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+                        bolt.setAttribute("points", `${x},20 ${x-10},65 ${x+5},65 ${x-8},115`);
+                        bolt.setAttribute("fill", "none");
+                        bolt.setAttribute("stroke", "#fef08a");
+                        bolt.setAttribute("stroke-width", "3");
+                        bolt.setAttribute("class", "active-pulse");
+                        bolt.style.animationDelay = `${delay}s`;
+                        container.appendChild(bolt);
+                    }
+                } else {
+                    const dust = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                    dust.setAttribute("cx", x);
+                    dust.setAttribute("cy", 200);
+                    dust.setAttribute("r", "3");
+                    dust.setAttribute("fill", type === 'dew' ? "#e0f2fe" : "#fef08a");
+                    dust.setAttribute("class", "particle-float");
+                    dust.style.animationDelay = `${delay}s`;
+                    container.appendChild(dust);
+                }
+            }
+        }
+
+        // 上一個 / 下一個節氣
+        function prevTerm() {
+            stopAutoTour();
+            const nextIdx = (currentIndex - 1 + 24) % 24;
+            selectTerm(nextIdx);
+        }
+
+        function nextTerm() {
+            stopAutoTour();
+            const nextIdx = (currentIndex + 1) % 24;
+            selectTerm(nextIdx);
+        }
+
+        // 跳轉至指定季節的第一個節氣
+        function jumpToSeason(season) {
+            stopAutoTour();
+            const seasonStartMap = { spring: 0, summer: 6, autumn: 12, winter: 18 };
+            selectTerm(seasonStartMap[season] || 0);
+        }
+
+        // 排程自動巡禮的下一步（確保完整解說全部唸完後才切換）
+        function scheduleNextTourStep() {
+            if (!isAutoTourActive) return;
+            clearTimeout(autoTourTimer);
+            // 完整解說唸完後留 1.2 秒緩衝；僅讀節氣名或靜音時留 2.4 秒觀察畫面
+            const delayMs = (ttsMode === 'full') ? 1200 : 2400;
+            autoTourTimer = setTimeout(() => {
+                if (!isAutoTourActive) return;
+                const nextIdx = (currentIndex + 1) % 24;
+                selectTerm(nextIdx, true);
+            }, delayMs);
+        }
+
+        // 自動巡禮播放模式
+        function toggleAutoTour() {
+            if (isAutoTourActive) {
+                stopAutoTour();
+            } else {
+                isAutoTourActive = true;
+                document.getElementById('tour-icon').textContent = '⏸';
+                document.getElementById('tour-text').textContent = '暫停巡禮';
+                // 點擊自動巡禮當下，先立刻完整朗讀當前所在的節氣，唸完後自動接續下一個
+                speakTerm(solarTermsData[currentIndex], false, () => {
+                    if (isAutoTourActive) {
+                        scheduleNextTourStep();
+                    }
+                });
+            }
+        }
+
+        function stopAutoTour() {
+            isAutoTourActive = false;
+            if (autoTourTimer) {
+                clearTimeout(autoTourTimer);
+                autoTourTimer = null;
+            }
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            document.getElementById('tour-icon').textContent = '▶';
+            document.getElementById('tour-text').textContent = '自動巡禮 (24節氣)';
+        }
+
+        // 頁面載入後初始化
+        window.onload = () => {
+            initSpeechSynthesis();
+            initWheelAndTimeline();
+            selectTerm(0, false); // 預設從「立春」開始，初次載入靜音避免突兀
+        };
+    </script>
+</body>
+</html>
